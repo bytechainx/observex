@@ -8,17 +8,17 @@
 //!
 //! 逐公开入口的先红后绿：下表每个入口先在 `/tmp` 变异副本上观测红、再在本树观测绿；
 //! 红绿过程（变异描述 + 复现命令）见 PR 描述。
-//!
-//! // TDD-PROBE: TracingInstrumentation::new | 变异：record_* 去掉 sanitize_op 调用 | 红=tracing_new_emits_sanitized_events | 绿=tracing_new_emits_sanitized_events
-//! // TDD-PROBE: CountingInstrumentation::new | 变异：record_* 不再递增计数器 | 红=counting_new_counts_via_trait | 绿=counting_new_counts_via_trait
-//! // TDD-PROBE: CountingInstrumentation::retry_count | 变异：retry_count 返回 open 计数 | 红=retry_count_tracks_attempts | 绿=retry_count_tracks_attempts
-//! // TDD-PROBE: ExportingInstrumentation::new | 变异：record_* 不调用 inner | 红=exporting_new_wires_inner_and_exporter | 绿=exporting_new_wires_inner_and_exporter
-//! // TDD-PROBE: ExportingInstrumentation::flush | 变异：flush 只计数不清空缓冲 | 红=flush_drains_buffer | 绿=flush_drains_buffer
-//! // TDD-PROBE: ExportingInstrumentation::shutdown | 变异：shutdown 不先 flush（丢待处理计数） | 红=shutdown_flushes_and_is_idempotent | 绿=shutdown_flushes_and_is_idempotent
-//! // TDD-PROBE: InMemoryExporter::new | 变异：DEFAULT_BUFFER_CAPACITY 改为 0 | 红=memory_exporter_default_capacity | 绿=memory_exporter_default_capacity
-//! // TDD-PROBE: InMemoryExporter::stats | 变异：stats 的 dropped 字段返回 buffered 值 | 红=stats_snapshot_is_consistent | 绿=stats_snapshot_is_consistent
-//! // TDD-PROBE: ops::sanitize_op | 变异：去掉 128 字节上限截断 | 红=sanitize_op_bounds_and_strips_control_chars | 绿=sanitize_op_bounds_and_strips_control_chars
-//! // TDD-PROBE: policy::allows_production_observability_claim | 变异：对 TracingMin 返回 true | 红=no_tier_allows_production_claim | 绿=no_tier_allows_production_claim
+
+// TDD-PROBE: TracingInstrumentation::new | 变异：record_* 去掉 sanitize_op 调用 | 红=tracing_new_emits_sanitized_events | 绿=tracing_new_emits_sanitized_events
+// TDD-PROBE: CountingInstrumentation::new | 变异：record_* 不再递增计数器 | 红=counting_new_counts_via_trait | 绿=counting_new_counts_via_trait
+// TDD-PROBE: CountingInstrumentation::retry_count | 变异：retry_count 返回 open 计数 | 红=retry_count_tracks_attempts | 绿=retry_count_tracks_attempts
+// TDD-PROBE: ExportingInstrumentation::new | 变异：record_* 不调用 inner | 红=exporting_new_wires_inner_and_exporter | 绿=exporting_new_wires_inner_and_exporter
+// TDD-PROBE: ExportingInstrumentation::flush | 变异：flush 只计数不清空缓冲 | 红=flush_drains_buffer | 绿=flush_drains_buffer
+// TDD-PROBE: ExportingInstrumentation::shutdown | 变异：shutdown 不先 flush（丢待处理计数） | 红=shutdown_flushes_and_is_idempotent | 绿=shutdown_flushes_and_is_idempotent
+// TDD-PROBE: InMemoryExporter::new | 变异：DEFAULT_BUFFER_CAPACITY 改为 0 | 红=memory_exporter_default_capacity | 绿=memory_exporter_default_capacity
+// TDD-PROBE: InMemoryExporter::stats | 变异：stats 的 dropped 字段返回 buffered 值 | 红=stats_snapshot_is_consistent | 绿=stats_snapshot_is_consistent
+// TDD-PROBE: ops::sanitize_op | 变异：去掉 128 字节上限截断 | 红=sanitize_op_bounds_and_strips_control_chars | 绿=sanitize_op_bounds_and_strips_control_chars
+// TDD-PROBE: policy::allows_production_observability_claim | 变异：对 TracingMin 返回 true | 红=no_tier_allows_production_claim | 绿=no_tier_allows_production_claim
 
 use std::io::{self, Write};
 use std::sync::{Arc, Mutex, Once};
@@ -163,7 +163,7 @@ fn exporting_new_wires_inner_and_exporter() {
     let exporter = InMemoryExporter::with_capacity(8);
     let instrumentation = ExportingInstrumentation::new(&counting, &exporter);
     assert_eq!(instrumentation.inner().retry_count(), 0);
-    assert!(instrumentation.exporter().buffered_spans().is_empty());
+    assert_eq!(instrumentation.exporter().buffered_spans(), Vec::new());
 
     instrumentation.record_retry("api.op", 4);
     assert_eq!(counting.retry_count(), 1, "inner 必须先被记录");
@@ -187,7 +187,7 @@ fn flush_drains_buffer() {
 
     instrumentation.flush().expect("flush 应成功");
     assert!(exporter.buffered_spans().is_empty(), "flush 后缓冲必须清空");
-    assert!(exporter.buffered_metrics().is_empty());
+    assert_eq!(exporter.buffered_metrics(), Vec::new());
     let stats = exporter.stats();
     assert_eq!(stats.flushed_spans, 3);
     assert_eq!(stats.flushed_metrics, 1);

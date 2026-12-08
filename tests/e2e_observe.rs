@@ -151,7 +151,7 @@ mod cover {
     }
 
     /// 登记一次真实执行。清单外的 `(类别, id)` 立即 panic，防止调用点与清单漂移。
-    pub fn hit(kind: &'static str, id: &'static str) {
+    pub(super) fn hit(kind: &'static str, id: &'static str) {
         assert!(
             super::E2E_MANIFEST
                 .iter()
@@ -162,7 +162,7 @@ mod cover {
     }
 
     /// 已登记的执行集合（收尾断言用）。
-    pub fn executed() -> BTreeSet<(&'static str, &'static str)> {
+    pub(super) fn executed() -> BTreeSet<(&'static str, &'static str)> {
         log().lock().expect("覆盖登记表锁中毒").clone()
     }
 }
@@ -248,20 +248,23 @@ fn phase_export() {
     hit("field", "InMemoryExporterStats::is_shutdown");
     hit("const", "DEFAULT_BUFFER_CAPACITY");
 
-    assert_eq!(DEFAULT_BUFFER_CAPACITY, 1_024);
+    assert_eq!(DEFAULT_BUFFER_CAPACITY, 1_024, "默认每类信号容量应为 1024");
 
     let exporter = InMemoryExporter::new();
     let initial: InMemoryExporterStats = exporter.stats();
-    assert_eq!(initial.capacity_per_signal, DEFAULT_BUFFER_CAPACITY);
-    assert_eq!(initial.buffered_spans, 0);
-    assert_eq!(initial.buffered_metrics, 0);
-    assert_eq!(initial.flushed_spans, 0);
-    assert_eq!(initial.flushed_metrics, 0);
-    assert_eq!(initial.dropped_spans, 0);
-    assert_eq!(initial.dropped_metrics, 0);
-    assert!(!initial.counters_saturated);
-    assert!(!initial.is_shutdown);
-    assert!(!exporter.is_shutdown());
+    assert_eq!(
+        initial.capacity_per_signal, DEFAULT_BUFFER_CAPACITY,
+        "初始容量应等于默认常量"
+    );
+    assert_eq!(initial.buffered_spans, 0, "初始缓冲 span 数应为 0");
+    assert_eq!(initial.buffered_metrics, 0, "初始缓冲 metric 数应为 0");
+    assert_eq!(initial.flushed_spans, 0, "初始已刷新 span 数应为 0");
+    assert_eq!(initial.flushed_metrics, 0, "初始已刷新 metric 数应为 0");
+    assert_eq!(initial.dropped_spans, 0, "初始丢弃 span 数应为 0");
+    assert_eq!(initial.dropped_metrics, 0, "初始丢弃 metric 数应为 0");
+    assert!(!initial.counters_saturated, "初始计数器不应饱和");
+    assert!(!initial.is_shutdown, "初始统计状态不应为已关闭");
+    assert!(!exporter.is_shutdown(), "初始导出器不应为已关闭");
 
     // trait 方法（export_spans / export_metrics）经 InMemoryExporter 实现落地。
     hit("fn", "TelemetryExporter::export_spans");
@@ -273,10 +276,10 @@ fn phase_export() {
         .export_metrics(&[metric("e2e.metric.one", 7)])
         .expect("导出 metric 必须成功");
     assert_eq!(exporter.buffered_spans().len(), 2, "缓冲保留导出事件");
-    assert_eq!(exporter.buffered_metrics().len(), 1);
+    assert_eq!(exporter.buffered_metrics().len(), 1, "缓冲保留导出 metric");
     let buffered = exporter.buffered_spans();
-    assert_eq!(buffered[0].name, "e2e.span.one");
-    assert_eq!(buffered[0].start_unix_ms, 1_000);
+    assert_eq!(buffered[0].name, "e2e.span.one", "首条 span 名称应匹配");
+    assert_eq!(buffered[0].start_unix_ms, 1_000, "首条 span 时间戳应匹配");
     assert_eq!(buffered[0].attributes.len(), 1, "属性按原样保留");
 
     // 刷新：把缓冲计入 flushed 计数。
@@ -285,11 +288,18 @@ fn phase_export() {
     assert_eq!(exporter.flushed_span_count(), 2, "刷新后累计 span");
     assert_eq!(exporter.flushed_metric_count(), 1, "刷新后累计 metric");
     let flushed = exporter.stats();
-    assert_eq!(flushed.flushed_spans, 2);
-    assert_eq!(flushed.flushed_metrics, 1);
+    assert_eq!(flushed.flushed_spans, 2, "统计快照 flushed_spans 应为 2");
+    assert_eq!(
+        flushed.flushed_metrics, 1,
+        "统计快照 flushed_metrics 应为 1"
+    );
     assert_eq!(exporter.dropped_span_count(), 0, "容量充足时无丢弃");
-    assert_eq!(exporter.dropped_metric_count(), 0);
-    assert!(!flushed.counters_saturated);
+    assert_eq!(
+        exporter.dropped_metric_count(),
+        0,
+        "容量充足时无丢弃 metric"
+    );
+    assert!(!flushed.counters_saturated, "刷新后计数器不应饱和");
 
     // 容量不变量：容量 1 的导出器不得缓冲超过容量。
     let small = InMemoryExporter::with_capacity(1);
@@ -307,8 +317,11 @@ fn phase_export() {
     // 关闭：幂等；关闭后导出必须被拒（契约由 TelemetryExporter 文档规定）。
     hit("fn", "TelemetryExporter::shutdown");
     exporter.shutdown().expect("关闭必须成功");
-    assert!(exporter.is_shutdown());
-    assert!(exporter.stats().is_shutdown);
+    assert!(exporter.is_shutdown(), "关闭后 is_shutdown 应为 true");
+    assert!(
+        exporter.stats().is_shutdown,
+        "关闭后统计快照 is_shutdown 应为 true"
+    );
     assert!(exporter.shutdown().is_ok(), "关闭必须幂等");
     let closed = exporter
         .export_spans(&[span("late", 3)])
@@ -358,16 +371,22 @@ fn phase_forwarding() {
     let stats: ExportingInstrumentationStats = wrapped.export_stats();
     assert_eq!(stats.failed_export_calls, 0, "初始无失败调用");
     assert_eq!(stats.panicked_export_calls, 0, "初始无 panic 调用");
-    assert_eq!(stats.unconfirmed_spans, 0);
-    assert_eq!(stats.unconfirmed_metrics, 0);
-    assert!(!stats.counters_saturated);
+    assert_eq!(stats.unconfirmed_spans, 0, "初始无未确认 span");
+    assert_eq!(stats.unconfirmed_metrics, 0, "初始无未确认 metric");
+    assert!(!stats.counters_saturated, "初始诊断计数器不应饱和");
 
     // 委派：flush / shutdown 必须穿透到内层导出器。
     wrapped.flush().expect("包装层 flush 必须成功");
     wrapped.shutdown().expect("包装层 shutdown 必须成功");
     let after: ExportingInstrumentationStats = wrapped.export_stats();
-    assert_eq!(after.failed_export_calls, stats.failed_export_calls);
-    assert_eq!(after.unconfirmed_spans, stats.unconfirmed_spans);
+    assert_eq!(
+        after.failed_export_calls, stats.failed_export_calls,
+        "成功 flush/shutdown 不应增加失败调用数"
+    );
+    assert_eq!(
+        after.unconfirmed_spans, stats.unconfirmed_spans,
+        "成功 flush/shutdown 不应增加未确认 span 数"
+    );
 }
 
 /// 策略域：可观测性级别与「计数不是生产指标」的判定。
@@ -481,9 +500,9 @@ fn phase_instrumentation() {
     // 计数仪器：归一化登记必须真实落到计数上，reset 必须清零。
     let counting = CountingInstrumentation::new();
     assert_eq!(counting.retry_count(), 0, "初始重试计数为 0");
-    assert_eq!(counting.open_count(), 0);
-    assert_eq!(counting.close_count(), 0);
-    assert_eq!(counting.last_attempt(), 0);
+    assert_eq!(counting.open_count(), 0, "初始开路计数为 0");
+    assert_eq!(counting.close_count(), 0, "初始闭路计数为 0");
+    assert_eq!(counting.last_attempt(), 0, "初始最近尝试序号为 0");
     record_retry_normalized(&counting, "redis.get", 7);
     record_circuit_open_normalized(&counting, "redis.get");
     record_circuit_close_normalized(&counting, "redis.get");
@@ -493,9 +512,9 @@ fn phase_instrumentation() {
     assert!(counting.last_attempt() >= 1, "必须记录最近尝试序号");
     counting.reset();
     assert_eq!(counting.retry_count(), 0, "reset 必须清零");
-    assert_eq!(counting.open_count(), 0);
-    assert_eq!(counting.close_count(), 0);
-    assert_eq!(counting.last_attempt(), 0);
+    assert_eq!(counting.open_count(), 0, "reset 后开路计数必须为 0");
+    assert_eq!(counting.close_count(), 0, "reset 后闭路计数必须为 0");
+    assert_eq!(counting.last_attempt(), 0, "reset 后最近尝试序号必须为 0");
 
     // 前缀包装：构造与取回内层。
     let prefixed = PrefixedInstrumentation::new("e2e", CountingInstrumentation::new());

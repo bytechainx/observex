@@ -66,6 +66,7 @@ impl TelemetryExporter for AlwaysErr {
 struct PanicSpans;
 
 impl TelemetryExporter for PanicSpans {
+    #[allow(clippy::panic_in_result_fn)] // 测试替身刻意在 Result 方法内 panic 以验证 catch_unwind 隔离
     fn export_spans(&self, _spans: &[SpanEvent]) -> Result<(), ExportError> {
         panic!("同步 exporter panic 边界");
     }
@@ -93,7 +94,7 @@ fn multibyte_truncation_stays_on_boundary() {
         );
         assert!(truncated.len() <= max, "max={max} 结果超限：{truncated:?}");
         if max == 0 {
-            assert!(truncated.is_empty());
+            assert_eq!(truncated, "");
         } else if max < zh.len() {
             assert!(
                 truncated.ends_with('~'),

@@ -5,12 +5,12 @@
     clippy::unreachable
 )]
 //! SDD 规格对照（特性 002）：把 `docs/标准.md` 的章节条款转成可执行断言。
-//!
-//! // SPEC-MAP: S-1 | 1. 定位 | assert_positioning
-//! // SPEC-MAP: S-2 | 2. 字段治理 | assert_field_governance
-//! // SPEC-MAP: S-3 | 3. 进程内 sink | assert_in_process_sink
-//! // SPEC-MAP: S-4 | 4. 失败与并发 | assert_failure_and_concurrency
-//! // SPEC-MAP: S-5 | 5. 验收 | assert_acceptance
+
+// SPEC-MAP: S-1 | 1. 定位 | assert_positioning
+// SPEC-MAP: S-2 | 2. 字段治理 | assert_field_governance
+// SPEC-MAP: S-3 | 3. 进程内 sink | assert_in_process_sink
+// SPEC-MAP: S-4 | 4. 失败与并发 | assert_failure_and_concurrency
+// SPEC-MAP: S-5 | 5. 验收 | assert_acceptance
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Barrier};
@@ -66,6 +66,7 @@ impl TelemetryExporter for AlwaysErr {
 struct PanicSpans;
 
 impl TelemetryExporter for PanicSpans {
+    #[allow(clippy::panic_in_result_fn)] // 测试替身刻意在 Result 方法内 panic 以验证 catch_unwind 隔离
     fn export_spans(&self, _spans: &[SpanEvent]) -> Result<(), ExportError> {
         panic!("同步 exporter panic 边界");
     }
@@ -194,6 +195,10 @@ fn assert_in_process_sink() {
 /// S-4：失败与并发——inner 先记录、Err/panic 内化、并发容量守恒。
 #[test]
 fn assert_failure_and_concurrency() {
+    const THREADS: usize = 8;
+    const PER_THREAD: usize = 32;
+    const CAPACITY: usize = 64;
+
     // exporter 返回 Err：inner 已记录，诊断累计，业务调用返回 ()。
     let counting = CountingInstrumentation::new();
     let exporting = ExportingInstrumentation::new(&counting, AlwaysErr::default());
@@ -220,9 +225,6 @@ fn assert_failure_and_concurrency() {
     assert_eq!(exporting.export_stats().panicked_export_calls, 1);
 
     // 并发：容量守恒（buffered + dropped == 总提交数）。
-    const THREADS: usize = 8;
-    const PER_THREAD: usize = 32;
-    const CAPACITY: usize = 64;
     let exporter = Arc::new(InMemoryExporter::with_capacity(CAPACITY));
     let barrier = Arc::new(Barrier::new(THREADS));
     let mut handles = Vec::new();

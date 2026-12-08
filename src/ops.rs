@@ -102,7 +102,7 @@ pub fn truncate_op(op: &str, max_bytes: usize) -> String {
 #[must_use]
 pub fn is_friendly_op(op: &str) -> bool {
     let op = op.trim();
-    !op.is_empty() && op.len() <= MAX_OP_BYTES && !op.chars().any(|c| c.is_control())
+    !op.is_empty() && op.len() <= MAX_OP_BYTES && !op.chars().any(char::is_control)
 }
 
 /// 统计 op 层级深度（以 `.` 分段；空/归一后 `_` 视为 1）。
@@ -175,7 +175,7 @@ mod tests {
                 "result must be valid UTF-8 for max={max}: {t:?}"
             );
             if max == 0 {
-                assert!(t.is_empty());
+                assert_eq!(t, "");
             } else if max < zh.len() {
                 assert!(t.ends_with('~'), "max={max} got {t:?}");
                 assert!(t.len() <= max, "max={max} got len={} {t:?}", t.len());

@@ -7,7 +7,7 @@ use crate::{CountingInstrumentation, TracingInstrumentation};
 /// 探测说明（本地 only）。
 pub const PROBE_DOC: &str = "probe is local-only, not OTEL";
 
-/// 探测 TracingInstrumentation 经 trait 调用不 panic。
+/// 探测 `TracingInstrumentation` 经 trait 调用不 panic。
 pub fn probe_tracing() {
     let t = TracingInstrumentation::new();
     let d: &dyn Instrumentation = &t;

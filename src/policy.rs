@@ -30,13 +30,13 @@ pub enum ObservabilityTier {
     OtelDeferred,
 }
 
-/// TracingInstrumentation 所属级别。
+/// `TracingInstrumentation` 所属级别。
 #[must_use]
 pub fn tier_tracing() -> ObservabilityTier {
     ObservabilityTier::TracingMin
 }
 
-/// CountingInstrumentation 所属级别。
+/// `CountingInstrumentation` 所属级别。
 #[must_use]
 pub fn tier_counting() -> ObservabilityTier {
     ObservabilityTier::CountingTest
@@ -46,9 +46,9 @@ pub fn tier_counting() -> ObservabilityTier {
 #[must_use]
 pub fn allows_production_observability_claim(tier: ObservabilityTier) -> bool {
     match tier {
-        ObservabilityTier::TracingMin => false,
-        ObservabilityTier::CountingTest => false,
-        ObservabilityTier::OtelDeferred => false,
+        ObservabilityTier::TracingMin
+        | ObservabilityTier::CountingTest
+        | ObservabilityTier::OtelDeferred => false,
     }
 }
 

@@ -6,7 +6,12 @@
 //! 唯一放宽的是 `state()`：门面内联测试 `counter_saturation_is_visible_in_stats` 直接读
 //! `MemExportState` 的字段把它推饱和，故提为 `pub(super)`。
 
-use super::*;
+use std::sync::{Mutex, MutexGuard};
+
+use super::{
+    ExportError, InMemoryExporter, InMemoryExporterStats, MemExportState, MetricEvent, SpanEvent,
+    TelemetryExporter, DEFAULT_BUFFER_CAPACITY,
+};
 
 impl Default for InMemoryExporter {
     fn default() -> Self {

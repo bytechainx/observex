@@ -2,14 +2,8 @@
 //!
 //! 本模块不是 OpenTelemetry API/SDK，不实现 OTLP，也不承诺 OpenTelemetry 的信封或生命周期语义。
 
-use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Mutex, MutexGuard};
-use std::time::{SystemTime, UNIX_EPOCH};
-
-use instrumentationx::Instrumentation;
-
-use crate::sanitize_op;
+use std::sync::atomic::{AtomicBool, AtomicU64};
+use std::sync::Mutex;
 
 /// [`InMemoryExporter`] 每类信号的默认事件容量。
 pub const DEFAULT_BUFFER_CAPACITY: usize = 1_024;
@@ -63,12 +57,28 @@ pub struct MetricEvent {
 /// 本 trait 不提供线程隔离、超时、重试，也不是 OpenTelemetry exporter 接口。
 pub trait TelemetryExporter: Send + Sync {
     /// 同步导出 spans；批次原子性由实现定义。
+    ///
+    /// # Errors
+    ///
+    /// 当导出器已关闭、缓冲区容量不足或内部不可用时返回 [`ExportError`]。
     fn export_spans(&self, spans: &[SpanEvent]) -> Result<(), ExportError>;
     /// 同步导出 metrics；批次原子性由实现定义。
+    ///
+    /// # Errors
+    ///
+    /// 当导出器已关闭、缓冲区容量不足或内部不可用时返回 [`ExportError`]。
     fn export_metrics(&self, metrics: &[MetricEvent]) -> Result<(), ExportError>;
     /// 完成实现定义的刷新。
+    ///
+    /// # Errors
+    ///
+    /// 当导出器已关闭或刷新失败时返回 [`ExportError`]。
     fn flush(&self) -> Result<(), ExportError>;
     /// 关闭；后续 export 应失败；幂等。
+    ///
+    /// # Errors
+    ///
+    /// 当导出器关闭过程中内部不可用时返回 [`ExportError`]。
     fn shutdown(&self) -> Result<(), ExportError>;
 }
 
@@ -131,6 +141,7 @@ pub struct InMemoryExporter {
 /// 结构化日志（指数采样防日志风暴，精确总数见诊断计数器）。
 /// 由于 [`TelemetryExporter`] 是同步接口，违反非阻塞合同的第三方实现仍会阻塞当前线程。
 /// 本类型不提供异步队列、线程隔离或超时。
+#[derive(Debug)]
 pub struct ExportingInstrumentation<I, E> {
     inner: I,
     exporter: E,
@@ -171,7 +182,8 @@ mod memory;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::CountingInstrumentation;
+    use crate::{sanitize_op, CountingInstrumentation};
+    use instrumentationx::Instrumentation;
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::{Arc, Barrier};
 
@@ -213,10 +225,10 @@ mod tests {
         instr.record_circuit_open("op");
         instr.record_circuit_close("op");
         assert_eq!(counting.retry_count(), 1);
-        assert!(!exporter.buffered_spans().is_empty());
-        assert!(!exporter.buffered_metrics().is_empty());
+        assert_ne!(exporter.buffered_spans().len(), 0);
+        assert_ne!(exporter.buffered_metrics().len(), 0);
         instr.flush().unwrap();
-        assert!(exporter.buffered_spans().is_empty());
+        assert_eq!(exporter.buffered_spans(), Vec::new());
         assert_eq!(exporter.flushed_span_count(), 3);
         assert_eq!(exporter.flushed_metric_count(), 1);
         instr.shutdown().unwrap();
@@ -576,9 +588,8 @@ mod tests {
             }
         }
 
-        fn boundary(&self, boundary: PanicAt) -> Result<(), ExportError> {
+        fn check_boundary(&self, boundary: PanicAt) {
             assert!(self.at != boundary, "同步 exporter panic 边界");
-            Ok(())
         }
     }
 
@@ -586,21 +597,25 @@ mod tests {
         fn export_spans(&self, spans: &[SpanEvent]) -> Result<(), ExportError> {
             self.accepted_spans
                 .fetch_add(spans.len(), Ordering::Relaxed);
-            self.boundary(PanicAt::Spans)
+            self.check_boundary(PanicAt::Spans);
+            Ok(())
         }
 
         fn export_metrics(&self, metrics: &[MetricEvent]) -> Result<(), ExportError> {
             self.accepted_metrics
                 .fetch_add(metrics.len(), Ordering::Relaxed);
-            self.boundary(PanicAt::Metrics)
+            self.check_boundary(PanicAt::Metrics);
+            Ok(())
         }
 
         fn flush(&self) -> Result<(), ExportError> {
-            self.boundary(PanicAt::Flush)
+            self.check_boundary(PanicAt::Flush);
+            Ok(())
         }
 
         fn shutdown(&self) -> Result<(), ExportError> {
-            self.boundary(PanicAt::Shutdown)
+            self.check_boundary(PanicAt::Shutdown);
+            Ok(())
         }
     }
 

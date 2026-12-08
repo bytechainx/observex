@@ -75,6 +75,7 @@ impl TelemetryExporter for AlwaysErr {
 struct PanicsOnSpans;
 
 impl TelemetryExporter for PanicsOnSpans {
+    #[allow(clippy::panic_in_result_fn)] // 测试替身刻意在 Result 方法内 panic 以验证 catch_unwind 隔离
     fn export_spans(&self, _spans: &[SpanEvent]) -> Result<(), ExportError> {
         panic!("同步 exporter panic 边界");
     }
@@ -102,7 +103,7 @@ fn export_forward_failures_emit_structured_warn() {
         .without_time()
         .with_max_level(tracing_subscriber::filter::LevelFilter::TRACE)
         .finish();
-    let _guard = subscriber.set_default();
+    let guard = subscriber.set_default();
 
     // 场景 1：exporter 恒 Err —— record_retry 产生 spans + metrics 两条失败（第 1、2 次均记录）。
     let counting = CountingInstrumentation::new();
@@ -125,7 +126,7 @@ fn export_forward_failures_emit_structured_warn() {
     panicking.record_circuit_open("log-contract-panic");
     assert_eq!(panicking.export_stats().panicked_export_calls, 1);
 
-    drop(_guard);
+    drop(guard);
     let text = capture.text();
 
     // 级别与中文消息。

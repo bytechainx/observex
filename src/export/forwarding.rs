@@ -4,7 +4,26 @@
 //! `call_exporter` 与 `now_unix_ms` 只在本模块内被调用，**保持私有**。
 //! 本文件**无任何可见性调整**。
 
-use super::*;
+use std::panic::{catch_unwind, AssertUnwindSafe};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use instrumentationx::Instrumentation;
+
+use super::{
+    ExportDiagnostics, ExportError, ExportingInstrumentation, ExportingInstrumentationStats,
+    MetricEvent, SpanEvent, TelemetryExporter,
+};
+use crate::sanitize_op;
+
+/// 导出调用失败类型。
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FailureKind {
+    /// 导出器返回 `Err(ExportError)`。
+    Error,
+    /// 导出器发生可展开的 panic。
+    Panicked,
+}
 
 impl ExportDiagnostics {
     fn add(&self, counter: &AtomicU64, amount: usize) {
@@ -33,7 +52,7 @@ impl ExportDiagnostics {
     /// 采样——第 1 次与第 2^k 次失败记录日志，日志量 O(log n)；精确总数始终可从诊断计数器
     /// （[`ExportingInstrumentationStats::failed_export_calls`]）与日志的 `forward_failures`
     /// 字段获得。不依赖时钟，行为完全确定。
-    fn log_forward_failure(&self, operation: &str, signal: &str, op: &str, error: &ExportError) {
+    fn log_forward_failure(&self, operation: &str, signal: &str, op: &str, error: ExportError) {
         let failures = self.forward_failures.fetch_add(1, Ordering::Relaxed) + 1;
         if failures != 1 && !failures.is_power_of_two() {
             return;
@@ -49,7 +68,7 @@ impl ExportDiagnostics {
         );
     }
 
-    fn record_failure(&self, spans: usize, metrics: usize, panicked: bool) {
+    fn record_failure(&self, spans: usize, metrics: usize, kind: FailureKind) {
         let _snapshot = self
             .snapshot_lock
             .lock()
@@ -57,7 +76,7 @@ impl ExportDiagnostics {
         self.add(&self.failed_export_calls, 1);
         self.add(&self.unconfirmed_spans, spans);
         self.add(&self.unconfirmed_metrics, metrics);
-        if panicked {
+        if kind == FailureKind::Panicked {
             self.add(&self.panicked_export_calls, 1);
         }
     }
@@ -123,11 +142,13 @@ where
         match catch_unwind(AssertUnwindSafe(call)) {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => {
-                self.diagnostics.record_failure(spans, metrics, false);
+                self.diagnostics
+                    .record_failure(spans, metrics, FailureKind::Error);
                 Err(error)
             }
             Err(_) => {
-                self.diagnostics.record_failure(spans, metrics, true);
+                self.diagnostics
+                    .record_failure(spans, metrics, FailureKind::Panicked);
                 Err(ExportError::Panicked)
             }
         }
@@ -142,11 +163,19 @@ where
     }
 
     /// 刷新导出器。
+    ///
+    /// # Errors
+    ///
+    /// 当底层导出器返回错误或发生可展开 panic 时返回对应的 [`ExportError`]。
     pub fn flush(&self) -> Result<(), ExportError> {
         self.call_exporter(0, 0, || self.exporter.flush())
     }
 
     /// 关闭导出器（幂等）。
+    ///
+    /// # Errors
+    ///
+    /// 当底层导出器返回错误或发生可展开 panic 时返回对应的 [`ExportError`]。
     pub fn shutdown(&self) -> Result<(), ExportError> {
         self.call_exporter(0, 0, || self.exporter.shutdown())
     }
@@ -155,8 +184,7 @@ where
 fn now_unix_ms() -> u64 {
     SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as u64)
-        .unwrap_or(0)
+        .map_or(0, |d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX))
 }
 
 impl<I, E> Instrumentation for ExportingInstrumentation<I, E>
@@ -182,11 +210,11 @@ where
         // 但不得静默：记录限速结构化日志，保证无人值守场景可见。
         if let Err(error) = self.export_spans(std::slice::from_ref(&span)) {
             self.diagnostics
-                .log_forward_failure("record_retry", "spans", &op, &error);
+                .log_forward_failure("record_retry", "spans", &op, error);
         }
         if let Err(error) = self.export_metrics(std::slice::from_ref(&metric)) {
             self.diagnostics
-                .log_forward_failure("record_retry", "metrics", &op, &error);
+                .log_forward_failure("record_retry", "metrics", &op, error);
         }
     }
 
@@ -200,7 +228,7 @@ where
         };
         if let Err(error) = self.export_spans(std::slice::from_ref(&span)) {
             self.diagnostics
-                .log_forward_failure("record_circuit_open", "spans", &op, &error);
+                .log_forward_failure("record_circuit_open", "spans", &op, error);
         }
     }
 
@@ -214,14 +242,14 @@ where
         };
         if let Err(error) = self.export_spans(std::slice::from_ref(&span)) {
             self.diagnostics
-                .log_forward_failure("record_circuit_close", "spans", &op, &error);
+                .log_forward_failure("record_circuit_close", "spans", &op, error);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use super::{ExportDiagnostics, Ordering};
 
     #[test]
     fn diagnostic_counter_marks_only_actual_overflow() {

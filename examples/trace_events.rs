@@ -4,7 +4,7 @@
     clippy::panic,
     clippy::unreachable
 )]
-//! TracingInstrumentation 三方法最小路径（无 subscriber 也不 panic）。
+//! `TracingInstrumentation` 三方法最小路径（无 subscriber 也不 panic）。
 //!
 //! ```bash
 //! cargo run -p observex --example trace_events
@@ -17,6 +17,7 @@
 use instrumentationx::Instrumentation;
 use observex::TracingInstrumentation;
 
+#[allow(clippy::print_stdout)] // 示例程序需向标准输出打印运行状态
 fn main() {
     let profile = std::env::var("OBSERVEX_LIVE_PROFILE").unwrap_or_else(|_| "development".into());
     let instr = TracingInstrumentation::new();

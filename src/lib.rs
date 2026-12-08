@@ -232,7 +232,7 @@ mod tests {
     /// 会让共享的 callsite 经 `Rebuilder::JustOne` → `get_default` 回落。若无全局
     /// default，`get_default` 返回 `NoSubscriber`（`Interest::never`），把该
     /// callsite 的缓存永久标记为 never，导致后续 `tracing_fields_captured` 的事件
-    /// 在宏层就被丢弃（只捕获到 retry，丢 circuit_open/close）。
+    /// 在宏层就被丢弃（只捕获到 retry，丢 `circuit_open`/`circuit_close`）。
     /// 设置全局 no-op（`register_callsite` 返回 always）后，`get_default` 不再回落
     /// 到 never，缓存不会被污染。
     fn ensure_global_default() {
@@ -271,10 +271,11 @@ mod tests {
         }
     }
     fn with_capture(f: impl FnOnce()) -> String {
-        ensure_global_default();
         use tracing::Level;
         use tracing_subscriber::filter::LevelFilter;
         use tracing_subscriber::util::SubscriberInitExt;
+
+        ensure_global_default();
         let cap = Capture::default();
         let sub = tracing_subscriber::fmt()
             .with_writer(cap.clone())
@@ -285,9 +286,9 @@ mod tests {
             .with_max_level(LevelFilter::from_level(Level::TRACE))
             .finish();
         // set_default + guard：llvm-cov 并行跑 lib 测试时比 with_default 更稳，避免偶发空捕获。
-        let _guard = sub.set_default();
+        let guard = sub.set_default();
         f();
-        drop(_guard);
+        drop(guard);
         let _ = cap.make_writer().flush();
         cap.text()
     }
@@ -384,9 +385,9 @@ mod tests {
         let exp = InMemoryExporter::new();
         let e = ExportingInstrumentation::new(&c, &exp);
         e.record_retry("x", 2);
-        assert!(!exp.buffered_spans().is_empty());
+        assert_ne!(exp.buffered_spans().len(), 0);
         e.flush().unwrap();
-        assert!(exp.buffered_spans().is_empty());
+        assert_eq!(exp.buffered_spans(), Vec::new());
         e.shutdown().unwrap();
     }
 
