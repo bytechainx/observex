@@ -11,7 +11,7 @@ checksum = "4e7648175b45a9a48536d676f68d918270699102aa8dab5496df06904c914600"
 [[package]]
 name = "instrumentationx"
 version = "0.1.0"
-source = "git+https://github.com/bytechainx/instrumentationx.git?rev=692f849c00cd328db91b175b920752cde7cb2a07#692f849c00cd328db91b175b920752cde7cb2a07"
+source = "git+https://github.com/bytechainx/instrumentationx.git?rev=b4270ba3c4b06503c408c40200878e21708e019b#b4270ba3c4b06503c408c40200878e21708e019b"
 
 [[package]]
 name = "lazy_static"
