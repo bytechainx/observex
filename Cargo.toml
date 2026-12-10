@@ -26,7 +26,7 @@ include = [
 ]
 
 [dependencies]
-instrumentationx = { version = "0.1.0", git = "https://github.com/bytechainx/instrumentationx.git", rev = "0644a75093ae9bc91ff2b9c379f9cbd027641c20" }
+instrumentationx = { version = "0.1.0", git = "https://github.com/bytechainx/instrumentationx.git", rev = "692f849c00cd328db91b175b920752cde7cb2a07" }
 thiserror = "2"
 tracing = "0.1"
 

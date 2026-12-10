@@ -133,7 +133,7 @@ pub struct InMemoryExporter {
     inner: Mutex<MemExportState>,
 }
 
-/// 包装内层 [`Instrumentation`]，将清理后的事件同步写入导出器。
+/// 包装内层 [`instrumentationx::Instrumentation`]，将清理后的事件同步写入导出器。
 ///
 /// exporter 返回的 [`ExportError`] 与可展开（unwind）的 Rust panic 都不会改变记录调用的返回；
 /// `panic=abort` 不可捕获。inner 始终先执行，失败会进入 [`ExportingInstrumentationStats`]。
