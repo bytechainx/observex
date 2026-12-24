@@ -1,6 +1,6 @@
 # observex 公开 API
 
-**版本 / 角色**：`observex 0.1.0` · Instrumentation 的 tracing 实现 + 自定义有界进程内 sink
+**版本 / 角色**：`observex 0.1.3` · Instrumentation 的 tracing 实现 + 自定义有界进程内 sink
 
 ## 公开消费面
 

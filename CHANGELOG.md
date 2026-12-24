@@ -27,6 +27,13 @@
   原声明值不可满足。同时入库 `Cargo.lock` 并新增 `deny.toml`（供应链可重现，
   见组织基线 `R-SEC-009` / `R-DEP-005`）。
 
+## [0.1.3] - 2026-12-24
+
+### 维护
+
+- 将 `instrumentationx` 的 Git rev 对齐至 `224e0bc704c4f606b76c6dd2ae7e084b05775d24`（`06293a7`）。
+- 对齐 BeautifulRust lint 基线并升级 CI 模板（`89a24ba`）。
+
 ## [0.1.2] - 2026-10-02
 
 ### 修正
