@@ -10,12 +10,7 @@ pub const MAX_OP_BYTES: usize = 128;
 /// 将层级路径片段连接为 op 名（跳过空片段）。
 #[must_use]
 pub fn join_op_segments(segments: &[&str]) -> String {
-    segments
-        .iter()
-        .map(|s| s.trim())
-        .filter(|s| !s.is_empty())
-        .collect::<Vec<_>>()
-        .join(".")
+    segments.iter().map(|s| s.trim()).filter(|s| !s.is_empty()).collect::<Vec<_>>().join(".")
 }
 
 /// 将索引下压到合法 UTF-8 字符边界（不含 `str::floor_char_boundary`，兼容 MSRV 1.88）。
@@ -56,10 +51,7 @@ pub fn truncate_op(op: &str, max_bytes: usize) -> String {
             continue;
         }
         if ch.is_whitespace() {
-            if result
-                .len()
-                .saturating_add(pending_whitespace.len())
-                .saturating_add(ch.len_utf8())
+            if result.len().saturating_add(pending_whitespace.len()).saturating_add(ch.len_utf8())
                 <= max_bytes
             {
                 pending_whitespace.push(ch);
@@ -69,10 +61,7 @@ pub fn truncate_op(op: &str, max_bytes: usize) -> String {
             continue;
         }
         if pending_overflow
-            || result
-                .len()
-                .saturating_add(pending_whitespace.len())
-                .saturating_add(ch.len_utf8())
+            || result.len().saturating_add(pending_whitespace.len()).saturating_add(ch.len_utf8())
                 > max_bytes
         {
             truncated = true;
@@ -170,10 +159,7 @@ mod tests {
         assert_eq!(zh.len(), 12);
         for max in [0usize, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13] {
             let t = truncate_op(zh, max);
-            assert!(
-                t.is_char_boundary(t.len()),
-                "result must be valid UTF-8 for max={max}: {t:?}"
-            );
+            assert!(t.is_char_boundary(t.len()), "result must be valid UTF-8 for max={max}: {t:?}");
             if max == 0 {
                 assert_eq!(t, "");
             } else if max < zh.len() {

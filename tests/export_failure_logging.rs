@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! 转发导出失败的结构化日志契约。
 //!
 //! 验证 `ExportingInstrumentation` 的 `record_*` 转发路径在 exporter 返回 Err 或发生
@@ -131,45 +126,27 @@ fn export_forward_failures_emit_structured_warn() {
 
     // 级别与中文消息。
     assert!(text.contains("WARN"), "缺少 WARN 级别日志: {text}");
-    assert!(
-        text.contains("内部遥测导出失败"),
-        "缺少中文失败消息: {text}"
-    );
+    assert!(text.contains("内部遥测导出失败"), "缺少中文失败消息: {text}");
     // 结构化字段：operation / signal / op / error / forward_failures
     // （fmt subscriber 对字符串字段值带引号渲染，数值与 %error 的 Display 不带）。
-    assert!(
-        text.contains("operation=\"record_retry\""),
-        "缺少 record_retry 操作字段: {text}"
-    );
+    assert!(text.contains("operation=\"record_retry\""), "缺少 record_retry 操作字段: {text}");
     assert!(
         text.contains("signal=\"spans\"") && text.contains("signal=\"metrics\""),
         "缺少信号类型字段: {text}"
     );
-    assert!(
-        text.contains("operation=\"record_circuit_open\""),
-        "缺少 circuit_open 日志: {text}"
-    );
-    assert!(
-        text.contains("operation=\"record_circuit_close\""),
-        "缺少 circuit_close 日志: {text}"
-    );
+    assert!(text.contains("operation=\"record_circuit_open\""), "缺少 circuit_open 日志: {text}");
+    assert!(text.contains("operation=\"record_circuit_close\""), "缺少 circuit_close 日志: {text}");
     assert!(
         text.contains("op=\"log-contract-retry\"")
             && text.contains("op=\"log-contract-open\"")
             && text.contains("op=\"log-contract-close\""),
         "缺少业务 op 字段: {text}"
     );
-    assert!(
-        text.contains("error=遥测导出器内部不可用"),
-        "缺少 Err 场景的 error 字段: {text}"
-    );
+    assert!(text.contains("error=遥测导出器内部不可用"), "缺少 Err 场景的 error 字段: {text}");
     assert!(
         text.contains("error=遥测导出器发生可展开 panic")
             && text.contains("op=\"log-contract-panic\""),
         "缺少 panic 场景的 error 字段: {text}"
     );
-    assert!(
-        text.contains("forward_failures=1"),
-        "缺少累计失败次数字段: {text}"
-    );
+    assert!(text.contains("forward_failures=1"), "缺少累计失败次数字段: {text}");
 }

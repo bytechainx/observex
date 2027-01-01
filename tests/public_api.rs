@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! 消费者侧导入面：crate 外使用 `observex::` 与 `instrumentationx::Instrumentation`。
 
 use instrumentationx::Instrumentation;
@@ -74,16 +69,9 @@ fn public_bounded_exporter_surface() {
     assert_eq!(default.stats().capacity_per_signal, DEFAULT_BUFFER_CAPACITY);
 
     let exporter = InMemoryExporter::with_capacity(1);
-    let event = SpanEvent {
-        name: "one".into(),
-        start_unix_ms: 0,
-        attributes: Vec::new(),
-    };
+    let event = SpanEvent { name: "one".into(), start_unix_ms: 0, attributes: Vec::new() };
     exporter.export_spans(std::slice::from_ref(&event)).unwrap();
-    assert_eq!(
-        exporter.export_spans(&[event]),
-        Err(ExportError::BufferFull)
-    );
+    assert_eq!(exporter.export_spans(&[event]), Err(ExportError::BufferFull));
     assert_eq!(exporter.stats().dropped_spans, 1);
 
     let op = sanitize_op(&format!("{}\nprivate-suffix", "配".repeat(80)));

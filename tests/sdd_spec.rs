@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! SDD 规格对照（特性 002）：把 `docs/标准.md` 的章节条款转成可执行断言。
 
 // SPEC-MAP: S-1 | 1. 定位 | assert_positioning
@@ -24,19 +19,11 @@ use observex::{
 };
 
 fn span(name: impl Into<String>) -> SpanEvent {
-    SpanEvent {
-        name: name.into(),
-        start_unix_ms: 0,
-        attributes: Vec::new(),
-    }
+    SpanEvent { name: name.into(), start_unix_ms: 0, attributes: Vec::new() }
 }
 
 fn metric(name: impl Into<String>) -> MetricEvent {
-    MetricEvent {
-        name: name.into(),
-        value: 1,
-        attributes: Vec::new(),
-    }
+    MetricEvent { name: name.into(), value: 1, attributes: Vec::new() }
 }
 
 /// 全失败导出器：逐调用返回 `Unavailable`。
@@ -119,10 +106,7 @@ fn assert_field_governance() {
     let exporter = InMemoryExporter::with_capacity(8);
     let exporting = ExportingInstrumentation::new(&counting, &exporter);
     exporting.record_retry(&malicious, 1);
-    assert_eq!(
-        exporter.buffered_spans()[0].name,
-        format!("retry:{sanitized}")
-    );
+    assert_eq!(exporter.buffered_spans()[0].name, format!("retry:{sanitized}"));
 
     // 前缀路径：`api.` 拼接后再次清理，最终仍受同一上限与字符约束。
     let counting = CountingInstrumentation::new();
@@ -142,10 +126,7 @@ fn assert_field_governance() {
 fn assert_in_process_sink() {
     // 默认容量与显式容量。
     assert_eq!(DEFAULT_BUFFER_CAPACITY, 1_024);
-    assert_eq!(
-        InMemoryExporter::new().stats().capacity_per_signal,
-        DEFAULT_BUFFER_CAPACITY
-    );
+    assert_eq!(InMemoryExporter::new().stats().capacity_per_signal, DEFAULT_BUFFER_CAPACITY);
     let exporter = InMemoryExporter::with_capacity(2);
     assert_eq!(exporter.stats().capacity_per_signal, 2);
 
@@ -154,10 +135,7 @@ fn assert_in_process_sink() {
     exporter.export_metrics(&[metric("m1")]).expect("metric 1");
 
     // 超限：整批拒绝、原缓冲不变、dropped 记整批长度。
-    assert_eq!(
-        exporter.export_spans(&[span("s2"), span("s3")]),
-        Err(ExportError::BufferFull)
-    );
+    assert_eq!(exporter.export_spans(&[span("s2"), span("s3")]), Err(ExportError::BufferFull));
     assert_eq!(exporter.buffered_spans(), vec![span("s1")]);
     assert_eq!(exporter.stats().dropped_spans, 2);
 
@@ -211,10 +189,7 @@ fn assert_failure_and_concurrency() {
     let stats = exporting.export_stats();
     assert!(stats.failed_export_calls >= 4, "失败调用应被诊断");
     assert_eq!(stats.panicked_export_calls, 0);
-    assert!(
-        stats.unconfirmed_spans >= 3,
-        "unconfirmed 应覆盖涉及的事件数"
-    );
+    assert!(stats.unconfirmed_spans >= 3, "unconfirmed 应覆盖涉及的事件数");
     assert_eq!(exporting.flush(), Err(ExportError::Unavailable));
 
     // 可展开 panic 被隔离：记录路径不 panic，仅计诊断。
@@ -245,10 +220,7 @@ fn assert_failure_and_concurrency() {
     }
     let stats = exporter.stats();
     assert_eq!(stats.buffered_spans, CAPACITY);
-    assert_eq!(
-        stats.buffered_spans + stats.dropped_spans,
-        THREADS * PER_THREAD
-    );
+    assert_eq!(stats.buffered_spans + stats.dropped_spans, THREADS * PER_THREAD);
 }
 
 /// S-5：验收——§5 声明的覆盖域各取一条可执行断言。
@@ -264,16 +236,10 @@ fn assert_acceptance() {
     // 容量 0 / 恰满 / 超限。
     let zero = InMemoryExporter::with_capacity(0);
     assert_eq!(zero.export_spans(&[]), Ok(()));
-    assert_eq!(
-        zero.export_spans(&[span("x")]),
-        Err(ExportError::BufferFull)
-    );
+    assert_eq!(zero.export_spans(&[span("x")]), Err(ExportError::BufferFull));
     let one = InMemoryExporter::with_capacity(1);
     assert_eq!(one.export_spans(&[span("ok")]), Ok(()));
-    assert_eq!(
-        one.export_spans(&[span("over")]),
-        Err(ExportError::BufferFull)
-    );
+    assert_eq!(one.export_spans(&[span("over")]), Err(ExportError::BufferFull));
     // 批次原子拒绝。
     assert_eq!(one.buffered_spans(), vec![span("ok")]);
     // 计数饱和字段可见（外部只能观测「未饱和」常态；饱和路径由 crate 内单测覆盖）。
@@ -294,7 +260,5 @@ fn assert_acceptance() {
     exporter.shutdown().expect("幂等");
     assert_eq!(exporter.stats(), snapshot);
     // 诚实性断言。
-    assert!(!allows_production_observability_claim(
-        observex::tier_tracing()
-    ));
+    assert!(!allows_production_observability_claim(observex::tier_tracing()));
 }

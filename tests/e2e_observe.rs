@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! E2E（observex）：端到端执行**全部**公开接口，不依赖外部真服务。
 //!
 //! 本仓是可观测性实现仓，E2E 的端到端含义是「**事件构造 → 导出器导出 → 缓冲/容量 →
@@ -252,10 +247,7 @@ fn phase_export() {
 
     let exporter = InMemoryExporter::new();
     let initial: InMemoryExporterStats = exporter.stats();
-    assert_eq!(
-        initial.capacity_per_signal, DEFAULT_BUFFER_CAPACITY,
-        "初始容量应等于默认常量"
-    );
+    assert_eq!(initial.capacity_per_signal, DEFAULT_BUFFER_CAPACITY, "初始容量应等于默认常量");
     assert_eq!(initial.buffered_spans, 0, "初始缓冲 span 数应为 0");
     assert_eq!(initial.buffered_metrics, 0, "初始缓冲 metric 数应为 0");
     assert_eq!(initial.flushed_spans, 0, "初始已刷新 span 数应为 0");
@@ -272,9 +264,7 @@ fn phase_export() {
     exporter
         .export_spans(&[span("e2e.span.one", 1_000), span("e2e.span.two", 1_000)])
         .expect("导出 span 必须成功");
-    exporter
-        .export_metrics(&[metric("e2e.metric.one", 7)])
-        .expect("导出 metric 必须成功");
+    exporter.export_metrics(&[metric("e2e.metric.one", 7)]).expect("导出 metric 必须成功");
     assert_eq!(exporter.buffered_spans().len(), 2, "缓冲保留导出事件");
     assert_eq!(exporter.buffered_metrics().len(), 1, "缓冲保留导出 metric");
     let buffered = exporter.buffered_spans();
@@ -289,47 +279,26 @@ fn phase_export() {
     assert_eq!(exporter.flushed_metric_count(), 1, "刷新后累计 metric");
     let flushed = exporter.stats();
     assert_eq!(flushed.flushed_spans, 2, "统计快照 flushed_spans 应为 2");
-    assert_eq!(
-        flushed.flushed_metrics, 1,
-        "统计快照 flushed_metrics 应为 1"
-    );
+    assert_eq!(flushed.flushed_metrics, 1, "统计快照 flushed_metrics 应为 1");
     assert_eq!(exporter.dropped_span_count(), 0, "容量充足时无丢弃");
-    assert_eq!(
-        exporter.dropped_metric_count(),
-        0,
-        "容量充足时无丢弃 metric"
-    );
+    assert_eq!(exporter.dropped_metric_count(), 0, "容量充足时无丢弃 metric");
     assert!(!flushed.counters_saturated, "刷新后计数器不应饱和");
 
     // 容量不变量：容量 1 的导出器不得缓冲超过容量。
     let small = InMemoryExporter::with_capacity(1);
     let _outcome = small.export_spans(&[span("a", 1), span("b", 2)]);
-    assert!(
-        small.buffered_spans().len() <= 1,
-        "缓冲不得超过 capacity_per_signal"
-    );
+    assert!(small.buffered_spans().len() <= 1, "缓冲不得超过 capacity_per_signal");
     assert_eq!(small.flushed_span_count(), 0, "未刷新即无 flushed");
-    assert!(
-        small.stats().capacity_per_signal == 1,
-        "容量必须按构造参数生效"
-    );
+    assert!(small.stats().capacity_per_signal == 1, "容量必须按构造参数生效");
 
     // 关闭：幂等；关闭后导出必须被拒（契约由 TelemetryExporter 文档规定）。
     hit("fn", "TelemetryExporter::shutdown");
     exporter.shutdown().expect("关闭必须成功");
     assert!(exporter.is_shutdown(), "关闭后 is_shutdown 应为 true");
-    assert!(
-        exporter.stats().is_shutdown,
-        "关闭后统计快照 is_shutdown 应为 true"
-    );
+    assert!(exporter.stats().is_shutdown, "关闭后统计快照 is_shutdown 应为 true");
     assert!(exporter.shutdown().is_ok(), "关闭必须幂等");
-    let closed = exporter
-        .export_spans(&[span("late", 3)])
-        .expect_err("关闭后导出必须失败");
-    assert!(
-        matches!(closed, ExportError::Shutdown),
-        "关闭后必须报 Shutdown，实际 {closed:?}"
-    );
+    let closed = exporter.export_spans(&[span("late", 3)]).expect_err("关闭后导出必须失败");
+    assert!(matches!(closed, ExportError::Shutdown), "关闭后必须报 Shutdown，实际 {closed:?}");
 
     // 错误枚举：逐个变体构造（形状覆盖，不依赖触发路径）。
     hit("type", "ExportError");
@@ -351,19 +320,10 @@ fn phase_export() {
 fn phase_forwarding() {
     hit("type", "ExportingInstrumentation");
     hit("type", "ExportingInstrumentationStats");
-    hit(
-        "field",
-        "ExportingInstrumentationStats::failed_export_calls",
-    );
-    hit(
-        "field",
-        "ExportingInstrumentationStats::panicked_export_calls",
-    );
+    hit("field", "ExportingInstrumentationStats::failed_export_calls");
+    hit("field", "ExportingInstrumentationStats::panicked_export_calls");
     hit("field", "ExportingInstrumentationStats::unconfirmed_spans");
-    hit(
-        "field",
-        "ExportingInstrumentationStats::unconfirmed_metrics",
-    );
+    hit("field", "ExportingInstrumentationStats::unconfirmed_metrics");
     hit("field", "ExportingInstrumentationStats::counters_saturated");
 
     let inner = ObservexInstrumentation::new();
@@ -403,22 +363,13 @@ fn phase_policy() {
     hit("fn", "policy_summary");
     hit("const", "PROBE_DOC");
 
-    assert!(
-        matches!(tier_tracing(), ObservabilityTier::TracingMin),
-        "tracing 层必须是 TracingMin"
-    );
+    assert!(matches!(tier_tracing(), ObservabilityTier::TracingMin), "tracing 层必须是 TracingMin");
     assert!(
         matches!(tier_counting(), ObservabilityTier::CountingTest),
         "计数层必须是 CountingTest"
     );
-    assert!(
-        !counting_is_production_metrics(),
-        "计数仅用于测试，不得等同于生产指标"
-    );
-    assert!(
-        !claims_otel_export_complete(),
-        "本仓不声称 OTEL 导出完整（probe 为本地专用）"
-    );
+    assert!(!counting_is_production_metrics(), "计数仅用于测试，不得等同于生产指标");
+    assert!(!claims_otel_export_complete(), "本仓不声称 OTEL 导出完整（probe 为本地专用）");
     assert!(
         !allows_production_observability_claim(ObservabilityTier::CountingTest),
         "CountingTest 层不得声称生产可观测性"
@@ -429,10 +380,7 @@ fn phase_policy() {
     );
     assert!(!policy_summary().is_empty(), "策略摘要不得为空");
     assert!(!PROBE_DOC.is_empty(), "探针文档不得为空");
-    assert!(
-        PROBE_DOC.contains("local-only"),
-        "探针文档必须点明本地专用性质"
-    );
+    assert!(PROBE_DOC.contains("local-only"), "探针文档必须点明本地专用性质");
 }
 
 /// 操作名域：拼接、截断、清洗、叶子与深度。

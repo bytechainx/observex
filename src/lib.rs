@@ -7,12 +7,7 @@
 
 #![cfg_attr(
     test,
-    allow(
-        clippy::unwrap_used,
-        clippy::expect_used,
-        clippy::panic,
-        clippy::unreachable
-    )
+    allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)
 )]
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -81,11 +76,7 @@ impl<I> PrefixedInstrumentation<I> {
     #[must_use]
     pub fn new(prefix: impl Into<String>, inner: I) -> Self {
         let prefix = prefix.into();
-        let prefix = if prefix.is_empty() {
-            prefix
-        } else {
-            sanitize_op(&prefix)
-        };
+        let prefix = if prefix.is_empty() { prefix } else { sanitize_op(&prefix) };
         Self { prefix, inner }
     }
     /// 内层。
@@ -162,8 +153,7 @@ impl CountingInstrumentation {
 impl Instrumentation for CountingInstrumentation {
     fn record_retry(&self, _op: &str, attempt: u32) {
         self.retries.fetch_add(1, Ordering::Relaxed);
-        self.last_attempt
-            .store(u64::from(attempt), Ordering::Relaxed);
+        self.last_attempt.store(u64::from(attempt), Ordering::Relaxed);
     }
     fn record_circuit_open(&self, _op: &str) {
         self.opens.fetch_add(1, Ordering::Relaxed);
