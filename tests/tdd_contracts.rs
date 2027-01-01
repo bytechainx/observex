@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! TDD 行为契约（特性 002）。
 //!
 //! 逐公开入口的先红后绿：下表每个入口先在 `/tmp` 变异副本上观测红、再在本树观测绿；
@@ -31,19 +26,11 @@ use observex::{
 use tracing_subscriber::fmt::MakeWriter;
 
 fn span(name: impl Into<String>) -> SpanEvent {
-    SpanEvent {
-        name: name.into(),
-        start_unix_ms: 0,
-        attributes: Vec::new(),
-    }
+    SpanEvent { name: name.into(), start_unix_ms: 0, attributes: Vec::new() }
 }
 
 fn metric(name: impl Into<String>) -> MetricEvent {
-    MetricEvent {
-        name: name.into(),
-        value: 1,
-        attributes: Vec::new(),
-    }
+    MetricEvent { name: name.into(), value: 1, attributes: Vec::new() }
 }
 
 /// 捕获 tracing 输出的测试替身。
@@ -120,10 +107,7 @@ fn tracing_new_emits_sanitized_events() {
     for needle in ["retry", "circuit_open", "circuit_close"] {
         assert!(out.contains(needle), "应捕获 {needle:?}；实际输出：\n{out}");
     }
-    assert!(
-        !out.contains("secret-suffix"),
-        "未经清理的 op 不得进入 tracing"
-    );
+    assert!(!out.contains("secret-suffix"), "未经清理的 op 不得进入 tracing");
 }
 
 /// `CountingInstrumentation::new`：三类调用各自计数，并透传最近 attempt。
@@ -211,10 +195,7 @@ fn shutdown_flushes_and_is_idempotent() {
 
     instrumentation.shutdown().expect("重复关闭应成功");
     assert_eq!(exporter.stats(), first, "重复关闭不得重复计数");
-    assert_eq!(
-        exporter.export_spans(&[span("late")]),
-        Err(ExportError::Shutdown)
-    );
+    assert_eq!(exporter.export_spans(&[span("late")]), Err(ExportError::Shutdown));
 }
 
 /// `InMemoryExporter::new`：每类信号默认容量 `DEFAULT_BUFFER_CAPACITY`，可显式覆盖。
@@ -222,20 +203,9 @@ fn shutdown_flushes_and_is_idempotent() {
 fn memory_exporter_default_capacity() {
     assert_eq!(DEFAULT_BUFFER_CAPACITY, 1_024);
     let exporter = InMemoryExporter::new();
-    assert_eq!(
-        exporter.stats().capacity_per_signal,
-        DEFAULT_BUFFER_CAPACITY
-    );
-    assert_eq!(
-        InMemoryExporter::default().stats().capacity_per_signal,
-        DEFAULT_BUFFER_CAPACITY
-    );
-    assert_eq!(
-        InMemoryExporter::with_capacity(3)
-            .stats()
-            .capacity_per_signal,
-        3
-    );
+    assert_eq!(exporter.stats().capacity_per_signal, DEFAULT_BUFFER_CAPACITY);
+    assert_eq!(InMemoryExporter::default().stats().capacity_per_signal, DEFAULT_BUFFER_CAPACITY);
+    assert_eq!(InMemoryExporter::with_capacity(3).stats().capacity_per_signal, 3);
     assert_eq!(exporter.export_spans(&[span("ok")]), Ok(()));
     assert_eq!(exporter.stats().buffered_spans, 1);
 }
@@ -283,10 +253,7 @@ fn sanitize_op_bounds_and_strips_control_chars() {
     );
     assert!(!sanitized.chars().any(char::is_control));
     assert!(!sanitized.contains("secret-suffix"));
-    assert!(
-        sanitized.is_char_boundary(sanitized.len()),
-        "必须是合法 UTF-8"
-    );
+    assert!(sanitized.is_char_boundary(sanitized.len()), "必须是合法 UTF-8");
 
     let max = observex::MAX_OP_BYTES;
     assert_eq!(observex::sanitize_op(&"a".repeat(max)).len(), max);
@@ -310,12 +277,8 @@ fn no_tier_allows_production_claim() {
             "{tier:?} 不得允许生产可观测声明"
         );
     }
-    assert!(!observex::allows_production_observability_claim(
-        observex::tier_tracing()
-    ));
-    assert!(!observex::allows_production_observability_claim(
-        observex::tier_counting()
-    ));
+    assert!(!observex::allows_production_observability_claim(observex::tier_tracing()));
+    assert!(!observex::allows_production_observability_claim(observex::tier_counting()));
     assert!(!observex::claims_otel_export_complete());
     assert!(!observex::counting_is_production_metrics());
     assert!(observex::policy_summary().contains("otel-sdk=no"));

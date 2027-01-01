@@ -69,10 +69,8 @@ impl ExportDiagnostics {
     }
 
     fn record_failure(&self, spans: usize, metrics: usize, kind: FailureKind) {
-        let _snapshot = self
-            .snapshot_lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _snapshot =
+            self.snapshot_lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         self.add(&self.failed_export_calls, 1);
         self.add(&self.unconfirmed_spans, spans);
         self.add(&self.unconfirmed_metrics, metrics);
@@ -82,10 +80,8 @@ impl ExportDiagnostics {
     }
 
     fn stats(&self) -> ExportingInstrumentationStats {
-        let _snapshot = self
-            .snapshot_lock
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let _snapshot =
+            self.snapshot_lock.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         ExportingInstrumentationStats {
             failed_export_calls: self.failed_export_calls.load(Ordering::Relaxed),
             panicked_export_calls: self.panicked_export_calls.load(Ordering::Relaxed),
@@ -100,11 +96,7 @@ impl<I, E> ExportingInstrumentation<I, E> {
     /// 构造。
     #[must_use]
     pub fn new(inner: I, exporter: E) -> Self {
-        Self {
-            inner,
-            exporter,
-            diagnostics: ExportDiagnostics::default(),
-        }
+        Self { inner, exporter, diagnostics: ExportDiagnostics::default() }
     }
 
     /// 内层 instrumentation。
@@ -142,13 +134,11 @@ where
         match catch_unwind(AssertUnwindSafe(call)) {
             Ok(Ok(())) => Ok(()),
             Ok(Err(error)) => {
-                self.diagnostics
-                    .record_failure(spans, metrics, FailureKind::Error);
+                self.diagnostics.record_failure(spans, metrics, FailureKind::Error);
                 Err(error)
             }
             Err(_) => {
-                self.diagnostics
-                    .record_failure(spans, metrics, FailureKind::Panicked);
+                self.diagnostics.record_failure(spans, metrics, FailureKind::Panicked);
                 Err(ExportError::Panicked)
             }
         }
@@ -209,12 +199,10 @@ where
         // 转发失败不经 Result 传播（标准.md §4：Err 被内化且不改业务记录），
         // 但不得静默：记录限速结构化日志，保证无人值守场景可见。
         if let Err(error) = self.export_spans(std::slice::from_ref(&span)) {
-            self.diagnostics
-                .log_forward_failure("record_retry", "spans", &op, error);
+            self.diagnostics.log_forward_failure("record_retry", "spans", &op, error);
         }
         if let Err(error) = self.export_metrics(std::slice::from_ref(&metric)) {
-            self.diagnostics
-                .log_forward_failure("record_retry", "metrics", &op, error);
+            self.diagnostics.log_forward_failure("record_retry", "metrics", &op, error);
         }
     }
 
@@ -227,8 +215,7 @@ where
             attributes: Vec::new(),
         };
         if let Err(error) = self.export_spans(std::slice::from_ref(&span)) {
-            self.diagnostics
-                .log_forward_failure("record_circuit_open", "spans", &op, error);
+            self.diagnostics.log_forward_failure("record_circuit_open", "spans", &op, error);
         }
     }
 
@@ -241,8 +228,7 @@ where
             attributes: Vec::new(),
         };
         if let Err(error) = self.export_spans(std::slice::from_ref(&span)) {
-            self.diagnostics
-                .log_forward_failure("record_circuit_close", "spans", &op, error);
+            self.diagnostics.log_forward_failure("record_circuit_close", "spans", &op, error);
         }
     }
 }
@@ -260,9 +246,7 @@ mod tests {
             (u64::MAX, 1, u64::MAX, true),
         ] {
             let diagnostics = ExportDiagnostics::default();
-            diagnostics
-                .failed_export_calls
-                .store(initial, Ordering::Relaxed);
+            diagnostics.failed_export_calls.store(initial, Ordering::Relaxed);
             diagnostics.add(&diagnostics.failed_export_calls, amount);
             let stats = diagnostics.stats();
             assert_eq!(stats.failed_export_calls, expected);
@@ -276,9 +260,7 @@ mod tests {
             [(0, 8_000, false), (u64::MAX - 7_999, u64::MAX, true)]
         {
             let diagnostics = ExportDiagnostics::default();
-            diagnostics
-                .failed_export_calls
-                .store(initial, Ordering::Relaxed);
+            diagnostics.failed_export_calls.store(initial, Ordering::Relaxed);
             let start = std::sync::Barrier::new(8);
             std::thread::scope(|scope| {
                 for _ in 0..8 {

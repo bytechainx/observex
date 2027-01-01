@@ -45,9 +45,7 @@ impl InMemoryExporter {
     }
 
     pub(super) fn state(&self) -> MutexGuard<'_, MemExportState> {
-        self.inner
-            .lock()
-            .unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// 在同一把锁下读取完整统计，避免多个独立访问器之间发生竞态。
@@ -122,9 +120,7 @@ fn flush_state(state: &mut MemExportState) {
 }
 
 fn add_count(current: usize, amount: usize) -> (usize, bool) {
-    current
-        .checked_add(amount)
-        .map_or((usize::MAX, true), |value| (value, false))
+    current.checked_add(amount).map_or((usize::MAX, true), |value| (value, false))
 }
 
 impl TelemetryExporter for InMemoryExporter {

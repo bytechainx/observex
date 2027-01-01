@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! `CountingInstrumentation` 本地验证路径（非 OTEL）。
 use instrumentationx::Instrumentation;
 use observex::{CountingInstrumentation, PrefixedInstrumentation};

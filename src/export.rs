@@ -188,19 +188,11 @@ mod tests {
     use std::sync::{Arc, Barrier};
 
     fn span(name: impl Into<String>) -> SpanEvent {
-        SpanEvent {
-            name: name.into(),
-            start_unix_ms: 0,
-            attributes: Vec::new(),
-        }
+        SpanEvent { name: name.into(), start_unix_ms: 0, attributes: Vec::new() }
     }
 
     fn metric(name: impl Into<String>) -> MetricEvent {
-        MetricEvent {
-            name: name.into(),
-            value: 1,
-            attributes: Vec::new(),
-        }
+        MetricEvent { name: name.into(), value: 1, attributes: Vec::new() }
     }
 
     #[test]
@@ -240,10 +232,7 @@ mod tests {
         assert_eq!(ExportError::Shutdown.to_string(), "遥测导出器已关闭");
         assert_eq!(ExportError::Unavailable.to_string(), "遥测导出器内部不可用");
         assert_eq!(ExportError::BufferFull.to_string(), "遥测导出器缓冲区已满");
-        assert_eq!(
-            ExportError::Panicked.to_string(),
-            "遥测导出器发生可展开 panic"
-        );
+        assert_eq!(ExportError::Panicked.to_string(), "遥测导出器发生可展开 panic");
     }
 
     #[test]
@@ -259,23 +248,13 @@ mod tests {
         assert_eq!(exporter.buffered_spans(), vec![span("kept")]);
         assert_eq!(exporter.dropped_span_count(), 2);
 
-        exporter
-            .export_metrics(&[metric("m1"), metric("m2")])
-            .unwrap();
-        assert_eq!(
-            exporter.export_metrics(&[metric("m3")]),
-            Err(ExportError::BufferFull)
-        );
-        assert_eq!(
-            exporter.buffered_metrics(),
-            vec![metric("m1"), metric("m2")]
-        );
+        exporter.export_metrics(&[metric("m1"), metric("m2")]).unwrap();
+        assert_eq!(exporter.export_metrics(&[metric("m3")]), Err(ExportError::BufferFull));
+        assert_eq!(exporter.buffered_metrics(), vec![metric("m1"), metric("m2")]);
         assert_eq!(exporter.dropped_metric_count(), 1);
 
         exporter.flush().unwrap();
-        exporter
-            .export_spans(&[span("reused-1"), span("reused-2")])
-            .unwrap();
+        exporter.export_spans(&[span("reused-1"), span("reused-2")]).unwrap();
         let stats = exporter.stats();
         assert_eq!(stats.buffered_spans, 2);
         assert_eq!(stats.flushed_spans, 1);
@@ -289,14 +268,8 @@ mod tests {
         let exporter = InMemoryExporter::with_capacity(0);
         exporter.export_spans(&[]).unwrap();
         exporter.export_metrics(&[]).unwrap();
-        assert_eq!(
-            exporter.export_spans(&[span("x")]),
-            Err(ExportError::BufferFull)
-        );
-        assert_eq!(
-            exporter.export_metrics(&[metric("x")]),
-            Err(ExportError::BufferFull)
-        );
+        assert_eq!(exporter.export_spans(&[span("x")]), Err(ExportError::BufferFull));
+        assert_eq!(exporter.export_metrics(&[metric("x")]), Err(ExportError::BufferFull));
         let stats = exporter.stats();
         assert_eq!(stats.buffered_spans, 0);
         assert_eq!(stats.buffered_metrics, 0);
@@ -320,14 +293,8 @@ mod tests {
 
         exporter.shutdown().unwrap();
         assert_eq!(exporter.stats(), first);
-        assert_eq!(
-            exporter.export_spans(&[span("late")]),
-            Err(ExportError::Shutdown)
-        );
-        assert_eq!(
-            exporter.export_metrics(&[metric("late")]),
-            Err(ExportError::Shutdown)
-        );
+        assert_eq!(exporter.export_spans(&[span("late")]), Err(ExportError::Shutdown));
+        assert_eq!(exporter.export_metrics(&[metric("late")]), Err(ExportError::Shutdown));
         assert_eq!(exporter.flush(), Err(ExportError::Shutdown));
         assert_eq!(exporter.stats(), first);
     }
@@ -358,10 +325,7 @@ mod tests {
         let stats = exporter.stats();
         assert_eq!(stats.buffered_spans, CAPACITY);
         assert_eq!(stats.dropped_spans, THREADS * PER_THREAD - CAPACITY);
-        assert_eq!(
-            stats.buffered_spans + stats.dropped_spans,
-            THREADS * PER_THREAD
-        );
+        assert_eq!(stats.buffered_spans + stats.dropped_spans, THREADS * PER_THREAD);
     }
 
     #[test]
@@ -408,10 +372,7 @@ mod tests {
     fn counter_saturation_is_visible_in_stats() {
         let exporter = InMemoryExporter::with_capacity(0);
         exporter.state().dropped_spans = usize::MAX;
-        assert_eq!(
-            exporter.export_spans(&[span("overflow")]),
-            Err(ExportError::BufferFull)
-        );
+        assert_eq!(exporter.export_spans(&[span("overflow")]), Err(ExportError::BufferFull));
         let stats = exporter.stats();
         assert_eq!(stats.dropped_spans, usize::MAX);
         assert!(stats.counters_saturated);
@@ -451,12 +412,11 @@ mod tests {
         let metrics = exporter.buffered_metrics();
         assert_eq!(spans.len(), 3);
         assert_eq!(metrics.len(), 1);
-        for value in spans.iter().map(|event| event.name.as_str()).chain(
-            metrics[0]
-                .attributes
-                .iter()
-                .map(|(_, value)| value.as_str()),
-        ) {
+        for value in spans
+            .iter()
+            .map(|event| event.name.as_str())
+            .chain(metrics[0].attributes.iter().map(|(_, value)| value.as_str()))
+        {
             assert!(!value.chars().any(char::is_control));
             assert!(!value.contains(suffix));
         }
@@ -475,15 +435,13 @@ mod tests {
     impl TelemetryExporter for AcceptsThenErrors {
         fn export_spans(&self, spans: &[SpanEvent]) -> Result<(), ExportError> {
             self.calls.fetch_add(1, Ordering::Relaxed);
-            self.accepted_spans
-                .fetch_add(spans.len(), Ordering::Relaxed);
+            self.accepted_spans.fetch_add(spans.len(), Ordering::Relaxed);
             Err(ExportError::Unavailable)
         }
 
         fn export_metrics(&self, metrics: &[MetricEvent]) -> Result<(), ExportError> {
             self.calls.fetch_add(1, Ordering::Relaxed);
-            self.accepted_metrics
-                .fetch_add(metrics.len(), Ordering::Relaxed);
+            self.accepted_metrics.fetch_add(metrics.len(), Ordering::Relaxed);
             Err(ExportError::Unavailable)
         }
 
@@ -529,10 +487,7 @@ mod tests {
             CountingInstrumentation::new(),
             AcceptsThenErrors::default(),
         );
-        instr
-            .diagnostics
-            .failed_export_calls
-            .store(u64::MAX, Ordering::Relaxed);
+        instr.diagnostics.failed_export_calls.store(u64::MAX, Ordering::Relaxed);
         instr.record_circuit_open("op");
         let stats = instr.export_stats();
         assert_eq!(stats.failed_export_calls, u64::MAX);
@@ -552,17 +507,8 @@ mod tests {
             instr.record_circuit_open("sampling-op");
         }
         assert_eq!(instr.export_stats().failed_export_calls, 5);
-        assert_eq!(
-            instr.diagnostics.forward_failures.load(Ordering::Relaxed),
-            5
-        );
-        assert_eq!(
-            instr
-                .diagnostics
-                .logged_forward_failures
-                .load(Ordering::Relaxed),
-            3
-        );
+        assert_eq!(instr.diagnostics.forward_failures.load(Ordering::Relaxed), 5);
+        assert_eq!(instr.diagnostics.logged_forward_failures.load(Ordering::Relaxed), 3);
     }
 
     #[derive(Clone, Copy, PartialEq, Eq)]
@@ -581,11 +527,7 @@ mod tests {
 
     impl Panics {
         fn new(at: PanicAt) -> Self {
-            Self {
-                at,
-                accepted_spans: AtomicUsize::new(0),
-                accepted_metrics: AtomicUsize::new(0),
-            }
+            Self { at, accepted_spans: AtomicUsize::new(0), accepted_metrics: AtomicUsize::new(0) }
         }
 
         fn check_boundary(&self, boundary: PanicAt) {
@@ -595,15 +537,13 @@ mod tests {
 
     impl TelemetryExporter for Panics {
         fn export_spans(&self, spans: &[SpanEvent]) -> Result<(), ExportError> {
-            self.accepted_spans
-                .fetch_add(spans.len(), Ordering::Relaxed);
+            self.accepted_spans.fetch_add(spans.len(), Ordering::Relaxed);
             self.check_boundary(PanicAt::Spans);
             Ok(())
         }
 
         fn export_metrics(&self, metrics: &[MetricEvent]) -> Result<(), ExportError> {
-            self.accepted_metrics
-                .fetch_add(metrics.len(), Ordering::Relaxed);
+            self.accepted_metrics.fetch_add(metrics.len(), Ordering::Relaxed);
             self.check_boundary(PanicAt::Metrics);
             Ok(())
         }
@@ -636,10 +576,7 @@ mod tests {
         metrics.record_retry("op", 1);
         assert_eq!(metrics_counting.retry_count(), 1);
         assert_eq!(metrics.exporter().accepted_spans.load(Ordering::Relaxed), 1);
-        assert_eq!(
-            metrics.exporter().accepted_metrics.load(Ordering::Relaxed),
-            1
-        );
+        assert_eq!(metrics.exporter().accepted_metrics.load(Ordering::Relaxed), 1);
         assert_eq!(metrics.export_stats().panicked_export_calls, 1);
         assert_eq!(metrics.export_stats().unconfirmed_metrics, 1);
 

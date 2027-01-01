@@ -65,9 +65,7 @@ mod tests {
         assert_eq!(tier_counting(), ObservabilityTier::CountingTest);
         assert!(!allows_production_observability_claim(tier_tracing()));
         assert!(!allows_production_observability_claim(tier_counting()));
-        assert!(!allows_production_observability_claim(
-            ObservabilityTier::OtelDeferred
-        ));
+        assert!(!allows_production_observability_claim(ObservabilityTier::OtelDeferred));
         let _ = format!("{:?}", ObservabilityTier::TracingMin);
         for _ in 0..30 {
             assert!(!claims_otel_export_complete());

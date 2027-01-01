@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! `TracingInstrumentation` 三方法最小路径（无 subscriber 也不 panic）。
 //!
 //! ```bash
@@ -24,8 +19,5 @@ fn main() {
     instr.record_retry("demo.op", 1);
     instr.record_circuit_open("demo.op");
     instr.record_circuit_close("demo.op");
-    println!(
-        "observex-consumer: ok policy={} profile={profile}",
-        observex::policy_summary()
-    );
+    println!("observex-consumer: ok policy={} profile={profile}", observex::policy_summary());
 }

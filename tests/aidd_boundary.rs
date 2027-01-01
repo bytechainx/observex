@@ -1,9 +1,4 @@
-#![allow(
-    clippy::unwrap_used,
-    clippy::expect_used,
-    clippy::panic,
-    clippy::unreachable
-)]
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::unreachable)]
 //! AIDD 对抗 / 边界用例（特性 002）。
 //!
 //! 候选由 AI 生成，逐条人工复核后仅保留「结论=保留」项；丢弃项登记于 PR 描述。
@@ -26,19 +21,11 @@ use observex::{
 };
 
 fn span(name: impl Into<String>) -> SpanEvent {
-    SpanEvent {
-        name: name.into(),
-        start_unix_ms: 0,
-        attributes: Vec::new(),
-    }
+    SpanEvent { name: name.into(), start_unix_ms: 0, attributes: Vec::new() }
 }
 
 fn metric(name: impl Into<String>) -> MetricEvent {
-    MetricEvent {
-        name: name.into(),
-        value: 1,
-        attributes: Vec::new(),
-    }
+    MetricEvent { name: name.into(), value: 1, attributes: Vec::new() }
 }
 
 #[derive(Default)]
@@ -96,10 +83,7 @@ fn multibyte_truncation_stays_on_boundary() {
         if max == 0 {
             assert_eq!(truncated, "");
         } else if max < zh.len() {
-            assert!(
-                truncated.ends_with('~'),
-                "max={max} 应带截断标记：{truncated:?}"
-            );
+            assert!(truncated.ends_with('~'), "max={max} 应带截断标记：{truncated:?}");
         } else {
             assert_eq!(truncated, zh);
         }
@@ -112,14 +96,8 @@ fn zero_capacity_rejects_non_empty_batches() {
     let exporter = InMemoryExporter::with_capacity(0);
     assert_eq!(exporter.export_spans(&[]), Ok(()));
     assert_eq!(exporter.export_metrics(&[]), Ok(()));
-    assert_eq!(
-        exporter.export_spans(&[span("x")]),
-        Err(ExportError::BufferFull)
-    );
-    assert_eq!(
-        exporter.export_metrics(&[metric("x")]),
-        Err(ExportError::BufferFull)
-    );
+    assert_eq!(exporter.export_spans(&[span("x")]), Err(ExportError::BufferFull));
+    assert_eq!(exporter.export_metrics(&[metric("x")]), Err(ExportError::BufferFull));
     let stats = exporter.stats();
     assert_eq!(stats.buffered_spans, 0);
     assert_eq!(stats.buffered_metrics, 0);
